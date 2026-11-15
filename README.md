@@ -121,6 +121,7 @@ areas.
 | `character_status_data.md` | Character status data files |
 | `character_identity.md` | Model number ⇔ character ID mapping |
 | `partytalk_format.md` | partytalk-series LEVELDATA file format |
+| `furniture.md` | searchable things and doors (dq7_furniture_data / _list / _param) |
 | `map_code_naming.md` | Map file ID ⇔ in-game location mapping |
 | `mamono_master_classes.md` | Battle task structure for the "monster tames you" sequence |
 | `debug_data_tables.md` | Developer debug-related data |

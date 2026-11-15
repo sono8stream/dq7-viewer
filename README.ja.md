@@ -117,6 +117,7 @@ python3 server.py
 | `character_status_data.md` | キャラクターステータス関連データファイル |
 | `character_identity.md` | モデル番号⇔キャラID対応 |
 | `partytalk_format.md` | partytalk系LEVELDATAファイルのフォーマット |
+| `furniture.md` | 調べられる物と扉（dq7_furniture_data / _list / _param） |
 | `map_code_naming.md` | マップファイルID⇔地名の対応構造 |
 | `mamono_master_classes.md` | モンスターがなつくシーケンスのバトルタスク構造 |
 | `debug_data_tables.md` | 開発者向けデバッグ関連データ |
