@@ -190,10 +190,12 @@ class MapPack:
         Each section: +0x00 tag, +0x08 u32 count. NRML records are 0x30 bytes
         from +0x10 with the name at +0x00; NRML[i] is FldData i, and GNOD
         nodes only ever reference these (part index < NRML count, node name
-        == NRML name, checked on c01nout/h01nout1/wld_n25a). CMMN lists the
-        animated common objects (doors etc., e.g. 'a_wdoor02_1') whose
-        FldData follow the NRML ones; they are not placed by WNOD and their
-        record layout is not decoded here."""
+        == NRML name, checked on c01nout/h01nout1/wld_n25a). CMMN: one 0x200
+        record per moving part (door, pot...): +0x00 part name, +0x10 u32 BG
+        common number, +0x14 count, +0x18 u32, then count x 0x30 instances
+        (name 'a_<part>_<n>', +0x10 u32 MODEL index after the NRML ones) - the
+        animated copies the part is swapped for while it moves; 'names' are
+        the part names, 'records' [{name, bg, ref, instances: [(name, model)]}]."""
         out = {}
         if 'FILE' not in self.chunks:
             return out
@@ -202,10 +204,22 @@ class MapPack:
             m = _magic(self.d, off, 4)
             cnt, = struct.unpack_from('<I', self.d, off + 8)
             names = []
+            records = None
             if m == 'NRML':
                 for i in range(cnt):
                     names.append(_magic(self.d, off + 0x10 + i * 0x30, 32))
+            elif m == 'CMMN':
+                records = []
+                for i in range(cnt):
+                    e = off + 0x10 + i * 0x200
+                    bg, n, ref = struct.unpack_from('<3I', self.d, e + 0x10)
+                    inst = [(_magic(self.d, e + 0x20 + j * 0x30, 16),
+                             struct.unpack_from('<I', self.d, e + 0x30 + j * 0x30)[0]) for j in range(min(n, 10))]
+                    names.append(_magic(self.d, e, 16))
+                    records.append({'name': names[-1], 'bg': bg, 'ref': ref, 'instances': inst})
             out[m] = {'count': cnt, 'size': size, 'names': names}
+            if records is not None:
+                out[m]['records'] = records
         return out
 
     # ---- PARM ------------------------------------------------------------------

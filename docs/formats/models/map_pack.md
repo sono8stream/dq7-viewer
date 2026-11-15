@@ -119,9 +119,19 @@ record count at `+0x08`:
   (`FldModel2::isCommandCacheObject`), so bone billboards (tree leaf cards)
   in such a part keep their first direction. DQ7's trees are `0x28`, its sky
   and sea parts `0x02`, its terrain and backdrop parts `0`.
-- `CMMN`: animated common objects (doors etc., names like `a_wdoor02_1`)
-  whose `FldData` follow the NRML ones. They are not placed by `WNOD`.
-  Record layout not decoded.
+- `CMMN`: the animated copies a door, pot, barrel or chest is swapped for
+  while it moves. After the 0x10 head, one 0x200-byte record per part:
+  `+0x00` the part name (0x10, the NRML name), `+0x10` u32 BG common number
+  (the node's GNOD `+0x84`; 0 = looked up by the node name), `+0x14` count,
+  `+0x18` u32 (the uid of one of the map's nodes of that part), then
+  count x 0x30-byte instances from `+0x20`: name (0x10, `a_<part>_<n>`),
+  `+0x10` u32 its `MODEL` index (the instance models follow the NRML ones),
+  `+0x18` the BG common number, `+0x1c` n - 1. The `+0x08` count in the
+  section head is the number of part records. `FldModel2::startPlaceNumberAnimation`
+  finds the record by the node's `+0x84` (`FldModelFile::getResourceIndex`) or
+  name (`getResourceIndexByBaseModelName`) and draws a free instance with its
+  animation; a part with no record never moves. Example `m01nm1f1`: `hiki01`
+  1700 x 4, `door01` 5000 x 7, `tubo01` 3100 x 3, `taru01` 2800 x 2.
 - `LODM`: present, empty in the files checked.
 
 ## `COLL` (collision)
@@ -180,8 +190,7 @@ not listed.
 
 ## Unresolved points
 
-- Most of the `GNOD` `+0x88` parameters, `CMMN` record layout and how
-  CMMN objects are placed.
+- Most of the `GNOD` `+0x88` parameters; what reads CMMN `+0x18`.
 - `COLL` sections other than `PLGN`, and the `PLGN` attribute words.
 - `PARM` `CAMR` and `FOG ` fields.
 - Skinned parts (bone-animated objects) whose bind-pose vertices exceed the
