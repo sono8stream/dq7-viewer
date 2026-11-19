@@ -255,6 +255,14 @@ IF_KO_STATUS_OPCODE = 0x00000070
 # `script::cmdEncountSetFlag`(0x21b3c0)を実際に呼んでいるのは
 # opcode 0x24の方だった(`ENCOUNT_SET_FLAG_OPCODE`参照)。
 # 本opcode(0x1b)の実際の役割(`cmdSetMapObjNumber`が何をするか)は未調査。
+# 【2026-11-19】役割が分かった: モデル3000のオブジェクトで使い、params[0]の
+# uid（マップ部品のGNOD +0x80）をこのオブジェクトの対象にする条件型の命令
+# (hi16 0、続く命令はその下に入れ子)。ObjectAccess::getScriptObjectはモデル
+# 3000を`MapManager::getRemoteObject(uid)`で引く。下の命令はその部品に効く:
+# CmdSetObjectDisplay(0x21)で表示、CmdSetObjectColl(0xba)で同じuidの種類4の
+# 当たりの有効/無効、移動(0xa3〜0xa5)で部品を動かす、CmnSetEventDoor(0x77)/
+# CmdDoorAction(0x78)で扉。DQ7本編のモデル3000では4468回(c01nout obj20、
+# d14pb1b obj10、t02nf1 obj7など)。
 # 詳細な訂正の経緯は`docs/battle_start_opcode_investigation.md`
 # 「【重大な訂正】」節を参照。
 SET_MAP_OBJ_NUMBER_OPCODE = 0x0000001b
@@ -307,6 +315,14 @@ ENCOUNT_SET_FLAG_OPCODE = 0x00000024
 # 構造崩れが原因だったと判明した。
 IF_IS_PARTY_MEMBER_OPCODE = 0x0000006f
 
+# 0x6c = script::cmdIsPartyHeadCount (base VA 0x31ea24; script::CommandFunction
+# case 0x6c calls it): params [negate, life, compare, n]. Counts the walking
+# party (PlayerParty +0xa8, count +0xb8): life 0 = everyone, 1 = alive,
+# 2 = dead; compare 0 = count == n, 1 = count >= n, 2 = count < n; negate 1
+# inverts the result. DQ7 uses it 600+ times ([0, 1, 1, 2] in c01nf1).
+# A condition like IF_FLAG (commands nested under it).
+IF_PARTY_HEAD_COUNT_OPCODE = 0x0000006c
+
 # "Add/remove party member" - confirmed on real hardware (2026-08-22, see
 # docs/party_add_remove_command_investigation.md): inserting
 # `0x00010022 [character_id, 0]` into a script actually adds that
@@ -335,6 +351,12 @@ IF_IS_PARTY_MEMBER_OPCODE = 0x0000006f
 # メンバーを外す処理として使える見込みが高い(ユーザー提供の情報により確定、
 # 実機での動作確認は別途必要)。**
 ADD_PARTY_MEMBER_OPCODES = {0x00010022, 0x00010023}
+# 0x23 = CmdPartyJoinDisplay: adds / removes like 0x22 (CmdPartyJoin; both
+# call PlayerManager::addPlayer / delPlayerIndex) and also shows (on remove)
+# or hides (on add) the body of the object running it, at alpha 1.0 / 0.0.
+# It does not move that body: DQ7 places the person first (c03pb2a obj25:
+# a guest leaves in view). Decoded with the same names, plus `shows_body`.
+PARTY_JOIN_DISPLAY_OPCODE = 0x00010023
 
 # Companion opcode observed exclusively in "character rejoins" cutscenes
 # (SCRIPT/m01nm2f2.bin's endgame reunion hub): params=[1-based party slot
@@ -2091,11 +2113,18 @@ def _decode_command(raw: bytes) -> dict:
     elif opcode == IF_IS_PARTY_MEMBER_OPCODE and len(params) >= 1:
         out['name'] = 'IF_IS_PARTY_MEMBER'
         out['character_id'] = params[0]
+    elif opcode == IF_PARTY_HEAD_COUNT_OPCODE and len(params) >= 4:
+        out['name'] = 'IF_PARTY_HEAD_COUNT'
+        out['negate'] = params[0]
+        out['life'] = params[1]
+        out['compare'] = params[2]
+        out['count'] = params[3]
     elif opcode in ADD_PARTY_MEMBER_OPCODES and len(params) >= 1:
         mode_is_remove = len(params) >= 2 and params[1] != 0
         out['name'] = 'REMOVE_PARTY_MEMBER' if mode_is_remove else 'ADD_PARTY_MEMBER'
         out['character_id'] = params[0]
         out['mode_param'] = params[1] if len(params) >= 2 else None
+        out['shows_body'] = opcode == PARTY_JOIN_DISPLAY_OPCODE
     elif opcode == PARTY_SLOT_ACTIVATE_OPCODE and len(params) >= 1:
         out['name'] = 'PARTY_SLOT_ACTIVATE'
         out['slot'] = params[0]

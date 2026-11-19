@@ -479,7 +479,7 @@ function renderTree(tree) {
 
         p.commands.forEach((c, ci) => {
           const cDiv = document.createElement('div');
-          cDiv.className = 'cmd-item' + (c.text ? ' has-text' : '') + (c.name === 'IF_FLAG' || c.name === 'IF_TALKED_TO' || c.name === 'IF_KO_STATUS' || c.name === 'IF_IS_PARTY_MEMBER' ? ' is-if' : '') + (c.name === 'ADD_PARTY_MEMBER' || c.name === 'REMOVE_PARTY_MEMBER' || c.name === 'PARTY_SLOT_ACTIVATE' || c.name === 'CONFIRM_YESNO' || c.name === 'CHOICE_MENU' || c.name === 'IF_KO_STATUS' || c.name === 'IF_IS_PARTY_MEMBER' ? ' is-party' : '');
+          cDiv.className = 'cmd-item' + (c.text ? ' has-text' : '') + (c.name === 'IF_FLAG' || c.name === 'IF_TALKED_TO' || c.name === 'IF_KO_STATUS' || c.name === 'IF_IS_PARTY_MEMBER' || c.name === 'IF_PARTY_HEAD_COUNT' ? ' is-if' : '') + (c.name === 'ADD_PARTY_MEMBER' || c.name === 'REMOVE_PARTY_MEMBER' || c.name === 'PARTY_SLOT_ACTIVATE' || c.name === 'CONFIRM_YESNO' || c.name === 'CHOICE_MENU' || c.name === 'IF_KO_STATUS' || c.name === 'IF_IS_PARTY_MEMBER' ? ' is-party' : '');
           const label = c.name === 'IF_FLAG'
             ? `if flag[t${c.flag_type}:${c.flag_id}] == ${c.flag_value}`
             : c.name === 'SET_FLAG'
@@ -490,6 +490,8 @@ function renderTree(tree) {
             ? `if char=${c.character_id} is ${c.branch_when === 'ko' ? '戦闘不能' : '生存'}`
             : c.name === 'IF_IS_PARTY_MEMBER'
             ? `if char=${c.character_id} is in party`
+            : c.name === 'IF_PARTY_HEAD_COUNT'
+            ? `if ${c.negate ? 'not ' : ''}(${['all', 'alive', 'dead'][c.life] ?? c.life} members ${['==', '>=', '<'][c.compare] ?? '?' + c.compare} ${c.count})`
             : c.name === 'ENCOUNT_SET_FLAG'
             ? `⚔️ ENCOUNT_SET_FLAG flag=${c.flag_id} type=${c.enc_type} value=${c.value}`
             : c.name === 'ADD_PARTY_MEMBER'
@@ -1086,10 +1088,17 @@ function showCommandDetail(c, o, p, ci) {
     lines.push(`  旧称"op_0000006f"。過去に「実行すると対象キャラの表示状態に副作用(消失)」と誤解されていたが、実際はIF_FLAGと同じ`);
     lines.push(`  if/elseifネスト深さの条件分岐オペコードであり、対応するネスト先コマンド無しに単独アクションとして誤挿入したことによる構造崩れが原因だった。`);
   }
+  if (c.name === 'IF_PARTY_HEAD_COUNT') {
+    lines.push(`IF_PARTY_HEAD_COUNT (2026-11-19、script::cmdIsPartyHeadCount VA 0x31ea24): negate=${c.negate} life=${c.life} compare=${c.compare} count=${c.count}`);
+    lines.push(`  歩いている隊列の人数を数える。life 0=全員/1=生存/2=戦闘不能、compare 0=一致/1=以上/2=未満、negate=1で結果を反転。`);
+    lines.push(`  IF_FLAGと同じ条件命令(下に入れ子の命令)。DQ7本編で600回以上(c01nf1の[0,1,1,2]など)。`);
+  }
   if (c.name === 'SET_MAP_OBJ_NUMBER') {
     lines.push(`SET_MAP_OBJ_NUMBER (訂正 2026-10-04): 以前はSTART_BATTLE(script::cmdEncountSetFlagを呼ぶ)と誤って記録していたが、`);
     lines.push(`  実際のハンドラ呼び先はscript::cmdSetMapObjNumber(file offset 0x21cc04)で、戦闘とは無関係と見られる。`);
     lines.push(`  本当の役割は未調査。詳細: docs/battle_start_opcode_investigation.md「【重大な訂正】」節`);
+    lines.push(`  【2026-11-19】モデル3000のオブジェクトで、params[0]のuid(マップ部品のGNOD +0x80)を対象にする条件型の命令。`);
+    lines.push(`  下に入れ子の命令がその部品に効く: 表示(0x21)・同じuidの種類4の当たり(CmdSetObjectColl 0xba [0/1])・移動(0xa3〜0xa5)・扉(0x77/0x78)。`);
   }
   if (c.name === 'ENCOUNT_SET_FLAG') {
     lines.push(`ENCOUNT_SET_FLAG (確定 2026-10-04、script::cmdEncountSetFlag/file offset 0x21b3c0のr2解析で確定): flag_id=${c.flag_id} type=${c.enc_type} value=${c.value}`);
@@ -1111,6 +1120,7 @@ function showCommandDetail(c, o, p, ci) {
     lines.push(`  0=add / 非0=remove。CmdPartyJoin::initializeがこの値でPlayerManager::`);
     lines.push(`  addPlayer と PlayerManager::delPlayerIndex(内部でPlayerParty::delMemberを`);
     lines.push(`  呼びParty配列から実際に削除・詰め直す)を分岐している。`);
+    if (c.shows_body) lines.push(`  0x00010023 = CmdPartyJoinDisplay: 加えると同時に、実行中のオブジェクトの体を隠す(不透明度0)。`);
   }
   if (c.name === 'REMOVE_PARTY_MEMBER') {
     lines.push(`REMOVE_PARTY_MEMBER: character_id=${c.character_id}  mode_param=${c.mode_param}`);
@@ -1118,6 +1128,7 @@ function showCommandDetail(c, o, p, ci) {
     lines.push(`  と同じopcodeがPlayerManager::delPlayerIndex経由でこのキャラをParty配列から`);
     lines.push(`  削除する(内部でPlayerParty::delMemberが隙間を前方の非0要素で詰める)。`);
     lines.push(`  docs/party_add_remove_command_investigation.md参照。`);
+    if (c.shows_body) lines.push(`  0x00010023 = CmdPartyJoinDisplay: 外すと同時に、実行中のオブジェクトの体を表示する(不透明度1.0、位置は写さない)。`);
   }
   if (c.name === 'FANFARE_MSG') {
     lines.push(`FANFARE_MSG (旧称JOIN_BANNER): style=${c.style}  style_hint=${c.style_hint || ''}`);
@@ -1346,6 +1357,7 @@ const _KNOWN_PARAM_TYPES = {
   '0x0000000f': { prefix: ['u32'], rest: 'u32' },                 // IF_TALKED_TO (確定、2026-08-28)
   '0x00000070': { prefix: ['u32', 'u32'], rest: 'u32' },          // IF_KO_STATUS (確定、2026-09-29): [character_id, mode(1=戦闘不能で分岐/0=生存で分岐)]
   '0x0000006f': { prefix: ['u32'], rest: 'u32' },                 // IF_IS_PARTY_MEMBER (確定、2026-09-29): [character_id]
+  '0x0000006c': { prefix: ['u32', 'u32', 'u32', 'u32'], rest: 'u32' },  // IF_PARTY_HEAD_COUNT (2026-11-19): [negate, life, compare, count]
   '0x0000001b': { prefix: ['u32'], rest: 'u32' },                 // SET_MAP_OBJ_NUMBER (訂正、2026-10-04: START_BATTLEではなかった、意味未調査)
   '0x00000024': { prefix: ['u32', 'u32', 'u32', 'u32'], rest: 'u32' },  // ENCOUNT_SET_FLAG (確定、2026-10-04): [1, flag_id, type, value]
 };
