@@ -3778,6 +3778,50 @@ def repack_and_deploy() -> dict:
 # ---------------------------------------------------------------------------
 # HTTP server
 
+# Extra pages from outside this repository, mounted at /<MOUNT>/ (e.g. a local
+# tool that wants to sit next to the viewer). DQ7_VIEWER_PLUGINS lists Python
+# files separated by os.pathsep; each defines MOUNT (one path segment), TITLE
+# ({'ja': ..., 'en': ...}, the nav link text), handle(h, method, path) -> bool
+# (path is the part below /<MOUNT>, starting with '/'; h is the request
+# handler, the request body still unread) and optionally start() (called once
+# at startup). The nav lists them from /api/plugins (i18n.js). Not set: none.
+def _load_plugins():
+    import importlib.util
+    out = {}
+    for i, path in enumerate(p for p in (os.environ.get('DQ7_VIEWER_PLUGINS') or '').split(os.pathsep) if p):
+        try:
+            spec = importlib.util.spec_from_file_location('dq7_viewer_plugin_%d' % i, path)
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            out[mod.MOUNT] = mod
+        except Exception as e:
+            print(f"Warning: plugin {path} not loaded: {e}", flush=True)
+    return out
+
+
+_PLUGINS = {}
+
+
+def _plugin_request(h, method: str) -> bool:
+    """Hand /<MOUNT>/... to its plugin. True when the request was answered."""
+    path = urllib.parse.urlparse(h.path).path
+    seg = path.split('/')[1] if path.count('/') >= 1 else ''
+    mod = _PLUGINS.get(seg)
+    if mod is None:
+        return False
+    rest = h.path[len(seg) + 1:]
+    if not rest or rest.startswith('?'):
+        # its pages use relative URLs: /mix -> /mix/
+        h.send_response(301)
+        h.send_header('Location', '/' + seg + '/' + rest)
+        h.send_header('Content-Length', '0')
+        h.end_headers()
+        return True
+    if not mod.handle(h, method, rest):
+        h._send_json({'error': 'not found'}, status=404)
+    return True
+
+
 class Handler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=_STATIC_DIR, **kwargs)
@@ -3848,8 +3892,14 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         return True
 
     def do_GET(self):
+        if _plugin_request(self, 'GET'):
+            return
         parsed = urllib.parse.urlparse(self.path)
         qs = urllib.parse.parse_qs(parsed.query)
+
+        if parsed.path == '/api/plugins':
+            self._send_json([{'mount': m, 'title': getattr(p, 'TITLE', {})} for m, p in _PLUGINS.items()])
+            return
 
         if parsed.path in ('/', '') or parsed.path.endswith('.html'):
             served = self._serve_html_with_asset_version(parsed.path)
@@ -4210,6 +4260,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         super().do_GET()
 
     def do_POST(self):
+        if _plugin_request(self, 'POST'):
+            return
         parsed = urllib.parse.urlparse(self.path)
 
         if parsed.path == '/api/keifa_probe/apply':
@@ -4571,6 +4623,12 @@ def main() -> None:
     if not os.path.isdir(_SCRIPT_FILES_DIR):
         print(f"Warning: {_SCRIPT_FILES_DIR} not found - extract the RomFS first "
               f"(see docs/repack_and_test_workflow.md).")
+
+    _PLUGINS.update(_load_plugins())
+    for mount, mod in _PLUGINS.items():
+        if hasattr(mod, 'start'):
+            mod.start()
+        print(f"Plugin mounted at /{mount}/", flush=True)
 
     server = http.server.ThreadingHTTPServer((args.host, args.port), Handler)
     print(f"Serving on http://{args.host}:{args.port}/  (Ctrl+C to stop)")

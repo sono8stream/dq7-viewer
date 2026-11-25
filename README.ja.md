@@ -66,6 +66,13 @@ GodMode9やCTR系ツールなど、既存の3DS ROMツールを各自利用し�
 DQ7_ROM_DIR=/path/to/your/rom python3 server.py
 ```
 
+環境変数`DQ7_VIEWER_PLUGINS`（Pythonファイルを`:`区切りで並べる）で、自作のページを
+ビュアーと同じサーバに取り付けられます。各ファイルには`MOUNT`（`/<MOUNT>/`で公開する
+パスの1区切り）、`TITLE`（`{'ja': ..., 'en': ...}`。全ページのナビに足すリンクの文字）、
+`handle(h, method, path)`（応答したらTrueを返す。`path`は`/<MOUNT>`より下の部分、`h`は
+本文を読む前のリクエストハンドラ）、任意で起動時に1回呼ばれる`start()`を定義します。
+`webapp/server.py`の`_load_plugins()`を参照してください。
+
 ### 起動
 
 ```

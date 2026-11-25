@@ -69,6 +69,14 @@ folder's path instead of placing it under the repository:
 DQ7_ROM_DIR=/path/to/your/rom python3 server.py
 ```
 
+Pages of your own can be mounted next to the viewer with `DQ7_VIEWER_PLUGINS`
+(Python files separated by `:`). Each file defines `MOUNT` (one path segment,
+served at `/<MOUNT>/`), `TITLE` (`{'ja': ..., 'en': ...}`, the link text added to
+every page's nav), `handle(h, method, path)` returning True when it answered
+(`path` is the part below `/<MOUNT>`, `h` the request handler with the body still
+unread) and optionally `start()`, called once at startup. See `_load_plugins()` in
+`webapp/server.py`.
+
 ### Running it
 
 ```

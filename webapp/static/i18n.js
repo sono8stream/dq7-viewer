@@ -113,9 +113,29 @@
     header.appendChild(btn);
   }
 
+  // 環境変数DQ7_VIEWER_PLUGINSで取り付けた外部ページ(/<mount>/)へのリンクを
+  // navの末尾に足す。プラグインが無ければ何もしない。
+  function initPluginLinks() {
+    var nav = document.querySelector('header nav');
+    if (!nav || !window.fetch) return;
+    fetch('/api/plugins').then(function (r) { return r.ok ? r.json() : []; }).then(function (list) {
+      (list || []).forEach(function (p) {
+        var key = 'nav.plugin.' + p.mount;
+        var title = p.title || {};
+        extend({ ja: { [key]: title.ja || title.en || p.mount }, en: { [key]: title.en || title.ja || p.mount } });
+        var a = document.createElement('a');
+        a.href = '/' + p.mount + '/';
+        a.setAttribute('data-i18n', key);
+        a.textContent = t(key);
+        nav.appendChild(a);
+      });
+    }).catch(function () {});
+  }
+
   function init() {
     applyI18n(document);
     initLangToggle();
+    initPluginLinks();
   }
 
   if (document.readyState === 'loading') {
