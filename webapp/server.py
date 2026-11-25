@@ -3829,6 +3829,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def log_message(self, fmt, *args):
         pass
 
+    def send_header(self, keyword, value):
+        if keyword.lower() == 'cache-control':
+            self._cache_control_sent = True
+        super().send_header(keyword, value)
+
     def end_headers(self):
         # This static content (app.js/style.css/index.html) gets edited and
         # the server restarted constantly during development - without this,
@@ -3838,7 +3843,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         # causes it), silently making newly-added buttons/features look
         # broken. Local single-user dev tool, so unconditionally disabling
         # caching has no real downside.
-        self.send_header('Cache-Control', 'no-store')
+        # A response that chose its own Cache-Control (a plugin's revalidated
+        # files) keeps it.
+        if not getattr(self, '_cache_control_sent', False):
+            self.send_header('Cache-Control', 'no-store')
+        self._cache_control_sent = False
         super().end_headers()
 
     def _send_json(self, obj, status=200):
