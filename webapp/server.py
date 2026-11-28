@@ -459,7 +459,7 @@ MOVE_RANDOM_OPCODE = 0x0001009D
 # 0x26 = すれちがい、0x27 = 移民の町。
 FACILITY_MENU_OPCODE_LO = 0x2c
 _FACILITY_TYPES = {1: 'shop(weapon)', 2: 'shop(armour)', 3: 'shop(kind 3)', 4: 'shop(weapon)', 5: 'shop(kind 5)',
-                   6: 'shop', 7: 'inn', 8: 'church', 9: 'bank', 10: 'coin exchange', 11: 'casino prizes',
+                   6: 'shop', 7: 'inn', 8: 'church', 9: 'bank', 10: 'casino coins (20 G each)', 11: 'casino prizes',
                    0xc: 'shop(weapon, next row)', 0xd: 'shop(armour, next row)', 0xe: 'shop(kind 3, next row)',
                    0xf: 'shop(kind 4, next row)', 0x10: 'shop(kind 5, next row)', 0x11: 'name change',
                    0x12: 'job', 0x13: 'job', 0x14: 'job', 0x15: 'inn', 0x16: 'inn', 0x17: 'save', 0x18: 'save',
@@ -478,6 +478,8 @@ _EVENT_COMMANDS = {
     0x18: ('SET_DIRECTION', 1, 'i', 'cmdSetObjectDirection [type]: 0 = 0 deg, 2 = 180, 3 = 90, 1 = 270 (5 = 225, 7 = 45...)'),
     0x1c: ('SET_CAMERA_ANGLE', 5, 'ifiii', 'CmdSetCameraAngle [axis 0 x / 1 y / 2 z, degrees, frames, at once, relative] on the camera; DQ7 resets the view with [1, 180, 0, 1, 0]'),
     0x20: ('MAP_CHANGE_EXIT', 2, 'iii', 'CmdMapChangeExit [floor, exit, sound]: go to that floor, arriving at its exit polygon (MapLinkManager::search)'),
+    0x3f: ('MINI_GAME', 3, 'iii', 'CmdMiniGame [game, 0, poker kind]: 0 poker, 2 lucky panel (board by floor id: LuckyManager::setLuckyType); slot machines are searched kind-100/101/102 polygons instead'),
+    0x5f: ('SET_COIN', 2, 'ii', 'CmdSetCoin [n, sign]: casino coins += n (sign 1: -= n), clamped'),
     0x52: ('IF_DIRECTION', 2, 'ff', 'cmdIsObjectDirection [degrees, tolerance] (both f32): true when this object faces within tolerance'),
     0x7e: ('SURFACE_ON_OFF', 2, 'iii', 'CmdSetSurfaceOnOff [exit, on, on]: enables / disables the exit polygons with that number'),
     0x87: ('CHANGE_MAP_LINK', 3, 'iii', 'CmdChangeMapLink [floor, exit A, exit B]: redirects a map link (the same order as DQ4 cmd_change_map_link)'),
