@@ -182,6 +182,28 @@ conversation replay in full every time the player talks, the *last* command
 in the branch must be `0x0003`, regardless of what the earlier commands are
 tagged with.
 
+**[Refined 2026-11-30, from `ScriptTree::recursiveTree` (base VA 0x23c5b4, Ghidra)]** The tree is
+walked as rows of siblings (one row per indent level under one parent). For each node the walker
+calls `siren::ExecuteScriptCommand`, then `siren::CheckScriptCommandStatus`; it descends into the
+children when the command returned true, stops the row when the node is not finished, and otherwise
+moves to the next sibling. Only on reaching the **last sibling of a row**, finished, does it call
+`siren::GetScriptCommandClearFlag` (bit 0x02 of the status byte = high16 `0x0003`) on that last node;
+if set, it clears bits 0x50 (`ClearScriptCommandStatus`) of **every node of that row** (not of their
+children: each child row resets itself the same way). So:
+
+- "The block" is the row of siblings at one indent level, and the deciding command is the physically
+  last one of that row.
+- **A condition (status byte 0) counts as finished at once** (`CheckScriptCommandStatus` returns 1
+  for a zero status byte) and is evaluated again on every walk, but as the last sibling it never
+  resets its row (its clear flag is 0). A row such as `[SET_FLAG (0x0003), IF ..., IF ...]` therefore
+  keeps its `SET_FLAG` done after the first run, until the map is entered again (on-device: a test
+  townsperson could be talked to once and not again until the screen changed).
+- Because a condition is finished at once, a row goes on to its next sibling while a child of the
+  condition is still waiting (a message, or `CmdSetTimezone` with a fade, whose `isEnd` waits for
+  the fade): later siblings can run in the same walk before the waiting child's own siblings do.
+- `script::cmdIsSpeaked` (`IF_TALKED_TO`) is true while the talk state byte (+0x71 of its state) is 1
+  and the talked object is this one.
+
 ## Multi-Frame Blocking Commands: Re-Entry Timing
 
 `ScriptTree::recursiveTree` (the interpreter that walks a procedure's
