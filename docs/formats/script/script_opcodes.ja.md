@@ -296,7 +296,7 @@ NPCを実際にゲームで動かして確認）の結果、正しくは次の�
 | `0x20` | `CmdMapChangeExit` | `[フロア, 出口, 効果音]` | そのフロアの出口の多角形へ移動（`MapLinkManager::search(フロア, 出口)`） |
 | `0x52` | `cmdIsObjectDirection` | `[角度, 許容]`（どちらもf32。例: `t02nf4` `[0.0, 1.0]`） | 条件: このオブジェクトの向きが許容内 |
 | `0x7e` | `CmdSetSurfaceOnOff` | `[出口, on, on]` | その番号の出口の多角形を有効/無効にする（実行時の0x1000） |
-| `0x2f` | `CmdSetTimezone` | `[時間帯, フレーム]` | 時間帯（`StageInfo`+0x2e5、セーブされる）を変え、マップの色をそのフレーム数で切り替える（`DQMapManager::setupMapColorCorrect`）。0＝昼、1＝夜、2・3・4＝ほかの空（`dq7_color_correct.dat`）。0が231回、1が99回、2が66回、4が2回、3が1回（`e09nin`: 1→2→3→0を400・150・150フレームで） |
+| `0x2f` | `CmdSetTimezone` | `[時間帯, フレーム]` | 時間帯（`StageInfo`+0x2e5、セーブされる）を変え、マップの色をそのフレーム数で切り替える（`DQMapManager::setupMapColorCorrect`）。実機での見え方: 0＝昼、1＝深夜、2＝夜、3＝夕方、4＝朝（`../leveldata/time_of_day_colours.ja.md`）。`dq7_command_cache.dat`に無いフロアでは変化が出ない。フレーム>0だとフェード終了まで命令が待つ。0が231回、1が99回、2が66回、4が2回、3が1回（`e09nin`: 1→2→3→0を400・150・150フレームで） |
 | `0x4a` | `cmdIsTimezone` | `[時間帯]` | 条件: 時間帯が一致する。ゲームのスクリプトでは使われていない |
 | `0x80` | `CmdMapChangeTimezone` | `[時間帯, フレーム]` | その時間帯の色だけ: +0x2e5を書き、色を整えてから元の値に戻す（`d17pout*`の4、`x02n*`の3） |
 | `0x3f` | `CmdMiniGame` | `[遊び, 0, ポーカーの種類]` | その場でカジノの遊びを始める（状態1、`0x0001003f`）: 0＝ポーカー（`PokerManager`+0x4f＝3つ目の引数。DQ7は0か1）、2＝ラッキーパネル（盤面は今いるフロア番号で決まる。`LuckyManager::setLuckyType`: フロア1253は物語フラグ1903で3・4、204〜206は2、2790は1、それ以外は0）。1は何もしない。スロットは命令ではなく、種類100・101・102（100・10・1コイン）の種類4の多角形を調べると、その`dq7_furniture_data`の行の+0x13の下位4bitの台が始まる（`JudgeSlot::isExec`、`FlowSlotPlay::onStart`） |

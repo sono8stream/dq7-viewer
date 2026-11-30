@@ -5,6 +5,20 @@ Scripts set it with `0x2f CmdSetTimezone [time, frames]`, test it with `0x4a cmd
 and `0x80 CmdMapChangeTimezone [time, frames]` shows another time's colours without keeping the value
 (see `../script/script_opcodes.md`, "Event commands").
 
+## The five times of day (seen on the device)
+
+0 day, 1 deep night, 2 night, 3 evening, 4 morning (a ported town with the town rows below, changed at once in the
+scene). Encounters use another entry at 1 and 2.
+
+## Showing a change in the scene: `dq7_command_cache.dat`
+
+`DQMapManager::setupTownMap` turns the command cache off only on the floors listed in `dq7_command_cache.dat`
+(u16 floor, 0xffff; `LevelDataUtility::isCommandCacheDisableFloor`). Elsewhere a map part whose NRML record flags
+are all clear (`FldModelFile::isNoChange`, `(flags & 0x6e) == 0`) or have 0x10 is drawn from a command list made
+once on entering (`TownPart::onExecutePart` → `RenderSystemCtr::makeCommandCache`), and later colour changes do
+not show on it. DQ7 lists the 81 floors whose scripts change the time of day or the map colour in the scene.
+`CmdSetTimezone` with frames > 0 waits for the fade to end (`isEnd`: `DQMapManager` +0x6b31c back to 0).
+
 ## What the time of day changes
 
 `DQMapManager::setupMapColorCorrect(frames)` (base VA 0x2918a4) runs on every change:
@@ -50,8 +64,10 @@ Dungeons and interiors mostly have the same values for all five times (42 floors
 
 Three f32 and an index byte. `setupMapColorCorrect` stores them as (+4, +8, +0).
 Rows 1-5: (1, 1, 1), (0.95, 0.49, 0.6), (0.95, 0.49, 0.6), (0.75, 1.25, 0.65), (1.5, 0.85, 0.85); the rest are 1.
-Which of the stored three is red is not confirmed (`setRgbScale` not read yet); read as
-(+4, +8, +0) = R, G, B, time 1 / 2 are a dark blue scale, 3 a red one and 4 a blue-white one.
+`ModelCtr::setRgbScale` puts each scale × 0.25 (kept within 0..1) into the material's constant colour 5 and turns
+the last combiner stage into previous × constant with scale ×4, so 1.0 leaves the colour as it is (up to ×4).
+Which of the stored three is red is not confirmed; read as (+4, +8, +0) = R, G, B, time 1 / 2 are a dark blue
+scale, 3 a red one and 4 a blue-white one, which matches what the device shows (deep night / night, evening, morning).
 
 ## `dq7_back_color.dat` (30 rows × 16 bytes)
 

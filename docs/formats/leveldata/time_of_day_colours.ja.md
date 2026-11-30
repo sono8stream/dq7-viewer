@@ -5,6 +5,19 @@ DQ7の時間帯は1バイト、`StageInfo`+0x2e5（ステージ情報と一緒�
 `0x80 CmdMapChangeTimezone [時間帯, フレーム]`は値を残さずに別の時間帯の色だけを出す
 （`../script/script_opcodes.ja.md`の「イベント用の命令」）。
 
+## 5つの時間帯（実機での見え方）
+
+0＝昼、1＝深夜、2＝夜、3＝夕方、4＝朝（下の町の行を持つ移植した町で、その場で即時に切り替えて確認）。
+エンカウントは1・2で別の欄を使う。
+
+## その場の変化を見せるには: `dq7_command_cache.dat`
+
+`DQMapManager::setupTownMap`は、`dq7_command_cache.dat`（u16 フロア、0xffff。`LevelDataUtility::isCommandCacheDisableFloor`）
+に載っているフロアだけコマンドキャッシュを切る。それ以外では、NRMLの行のフラグが全部0（`FldModelFile::isNoChange`、
+`(flags & 0x6e) == 0`）か0x10の部品は入ったときに一度だけ作る命令列で描かれ（`TownPart::onExecutePart` →
+`RenderSystemCtr::makeCommandCache`）、あとの色の変化が出ない。DQ7はスクリプトがその場で時間帯や色を変える81フロアを載せている。
+フレーム>0の`CmdSetTimezone`はフェードが終わるまで待つ（`isEnd`: `DQMapManager`+0x6b31cが0に戻るまで）。
+
 ## 時間帯で変わるもの
 
 変わるたびに`DQMapManager::setupMapColorCorrect(フレーム)`（ベース版VA 0x2918a4）が動く:
@@ -49,8 +62,9 @@ DQ7の時間帯は1バイト、`StageInfo`+0x2e5（ステージ情報と一緒�
 
 f32が3つと番号1byte。`setupMapColorCorrect`は(+4, +8, +0)の順に格納する。
 1〜5行目: (1, 1, 1)、(0.95, 0.49, 0.6)、(0.95, 0.49, 0.6)、(0.75, 1.25, 0.65)、(1.5, 0.85, 0.85)。残りは1。
-格納した3つのどれが赤かは未確定（`setRgbScale`は未読）。(+4, +8, +0)＝R, G, Bと読むと、
-時間帯1・2は暗い青、3は赤、4は青白い倍率になる。
+`ModelCtr::setRgbScale`は倍率×0.25（0〜1に収める）を材質の定数色5に入れ、最後のコンバイナ段を「前段×定数」・scale ×4にする。
+倍率1.0で元の色のまま（最大×4）。格納した3つのどれが赤かは未確定だが、(+4, +8, +0)＝R, G, Bと読むと時間帯1・2は暗い青、
+3は赤、4は青白い倍率で、実機の見え方（深夜・夜、夕方、朝）と合う。
 
 ## `dq7_back_color.dat`（30行×16byte）
 
